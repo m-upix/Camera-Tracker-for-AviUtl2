@@ -248,11 +248,12 @@ class FeatureTracker:
         # Save match image
         self.save_match_image(match_image, output_path)
         
-        # Store statistics
+        # Store statistics with good_matches for later use by PoseEstimator
         self.matches_data.append({
             "frame1": filename_without_ext1,
             "frame2": filename_without_ext2,
-            "matches": match_count
+            "matches": match_count,
+            "good_matches": good_matches
         })
         
         return match_count
@@ -272,7 +273,13 @@ class FeatureTracker:
                 writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
                 
                 writer.writeheader()
-                writer.writerows(self.matches_data)
+                # Only write the CSV columns, not the good_matches
+                for data in self.matches_data:
+                    writer.writerow({
+                        "frame1": data["frame1"],
+                        "frame2": data["frame2"],
+                        "matches": data["matches"]
+                    })
         except Exception as e:
             raise RuntimeError(f"Error saving CSV to {self.csv_path}: {e}")
     

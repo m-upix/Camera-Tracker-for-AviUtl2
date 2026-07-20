@@ -15,6 +15,7 @@ FRAMES_OUTPUT_DIR = OUTPUT_DIR / "frames"
 LOGS_OUTPUT_DIR = OUTPUT_DIR / "logs"
 FEATURES_OUTPUT_DIR = OUTPUT_DIR / "features"
 TRACKS_OUTPUT_DIR = OUTPUT_DIR / "tracks"
+POSES_OUTPUT_DIR = OUTPUT_DIR / "poses"
 
 # Supported video formats
 SUPPORTED_FORMATS = {".mp4", ".mov", ".avi", ".mkv"}
@@ -31,6 +32,12 @@ FEATURE_CSV = FEATURES_OUTPUT_DIR / "features.csv"
 MATCH_OUTPUT_DIR = TRACKS_OUTPUT_DIR
 MATCH_CSV = TRACKS_OUTPUT_DIR / "matches.csv"
 RATIO_TEST = 0.75
+
+# Pose estimation settings
+POSE_OUTPUT_DIR = POSES_OUTPUT_DIR
+POSE_RANSAC_THRESHOLD = 1.0
+POSE_RANSAC_PROB = 0.999
+MIN_MATCH_COUNT = 50
 
 # Logging settings
 LOG_FILE = LOGS_OUTPUT_DIR / "analysis.log"

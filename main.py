@@ -5,6 +5,7 @@ A desktop application for analyzing camera motion in videos.
 Stage 1: Video loading, metadata extraction, and frame extraction.
 Stage 2: ORB feature point detection and visualization.
 Stage 3: Feature point matching and tracking.
+Stage 4: Camera pose estimation (Visual Odometry).
 """
 
 import logging
@@ -12,7 +13,10 @@ import sys
 from pathlib import Path
 
 import config
-from modules import VideoLoader, FrameExtractor, FeatureDetector, FeatureTracker
+from modules import (
+    VideoLoader, FrameExtractor, FeatureDetector,
+    FeatureTracker, PoseEstimator
+)
 
 
 def setup_logging() -> None:
@@ -73,6 +77,17 @@ def feature_progress_callback(current: int, total: int) -> None:
 def match_progress_callback(current: int, total: int) -> None:
     """
     Display progress during feature matching.
+    
+    Args:
+        current: Current frame pair number.
+        total: Total number of frame pairs.
+    """
+    print(f"{current} / {total}", end="\r")
+
+
+def pose_progress_callback(current: int, total: int) -> None:
+    """
+    Display progress during pose estimation.
     
     Args:
         current: Current frame pair number.
@@ -305,6 +320,69 @@ def main() -> int:
         logger.info(f"Successfully processed {match_stats['total_pairs']} frame pairs")
         logger.info(f"Average matches per pair: {match_stats['average_matches']:.2f}")
         logger.info(f"Match statistics saved to: {config.MATCH_CSV}")
+        
+        # Stage 4: Pose estimation
+        print("\nEstimating Camera Poses...")
+        logger.info("Starting camera pose estimation")
+        
+        # Initialize pose estimator
+        estimator = PoseEstimator(
+            config.POSE_OUTPUT_DIR,
+            config.POSE_RANSAC_THRESHOLD,
+            config.POSE_RANSAC_PROB,
+            config.MIN_MATCH_COUNT
+        )
+        
+        # Process consecutive frame pairs
+        for idx in range(total_pairs):
+            frame1_path = frame_files[idx]
+            frame2_path = frame_files[idx + 1]
+            
+            frame1_name = frame1_path.name
+            frame2_name = frame2_path.name
+            
+            keypoints1, _ = features_dict[frame1_name]
+            keypoints2, _ = features_dict[frame2_name]
+            
+            # Get good matches from tracker
+            good_matches = tracker.matches_data[idx]["good_matches"]
+            
+            try:
+                result = estimator.process_frame_pair(
+                    keypoints1,
+                    keypoints2,
+                    good_matches,
+                    frame1_name,
+                    frame2_name,
+                    save_format="json"
+                )
+                
+                # Display debug information
+                logger.debug(
+                    f"Pair {frame1_name}-{frame2_name}: "
+                    f"Inliers={result['inlier_count']}, "
+                    f"Matches={result['match_count']}"
+                )
+            
+            except ValueError as e:
+                logger.warning(f"Skipping pair {frame1_name}-{frame2_name}: {e}")
+            except RuntimeError as e:
+                logger.error(f"Error processing pair {frame1_name}-{frame2_name}: {e}")
+            
+            pose_progress_callback(idx + 1, total_pairs)
+        
+        # Get and display statistics
+        pose_stats = estimator.get_statistics()
+        
+        # Clear progress line and display completion message
+        print(" " * 50, end="\r")
+        print("Finished.")
+        print(f"{pose_stats['total_pairs']} pairs processed.")
+        print(f"Average Inliers : {pose_stats['average_inliers']:.0f}")
+        
+        logger.info(f"Successfully processed {pose_stats['total_pairs']} frame pairs")
+        logger.info(f"Average inliers per pair: {pose_stats['average_inliers']:.2f}")
+        logger.info(f"Pose data saved to: {config.POSE_OUTPUT_DIR}")
         
         return 0
     
