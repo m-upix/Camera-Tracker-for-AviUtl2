@@ -4,6 +4,7 @@ Camera Motion Analyzer - Main Application
 A desktop application for analyzing camera motion in videos.
 Stage 1: Video loading, metadata extraction, and frame extraction.
 Stage 2: ORB feature point detection and visualization.
+Stage 3: Feature point matching and tracking.
 """
 
 import logging
@@ -11,7 +12,7 @@ import sys
 from pathlib import Path
 
 import config
-from modules import VideoLoader, FrameExtractor, FeatureDetector
+from modules import VideoLoader, FrameExtractor, FeatureDetector, FeatureTracker
 
 
 def setup_logging() -> None:
@@ -65,6 +66,17 @@ def feature_progress_callback(current: int, total: int) -> None:
     Args:
         current: Current image number.
         total: Total number of images.
+    """
+    print(f"{current} / {total}", end="\r")
+
+
+def match_progress_callback(current: int, total: int) -> None:
+    """
+    Display progress during feature matching.
+    
+    Args:
+        current: Current frame pair number.
+        total: Total number of frame pairs.
     """
     print(f"{current} / {total}", end="\r")
 
@@ -123,6 +135,37 @@ def find_frame_files() -> list[Path]:
         )
     
     return frame_files
+
+
+def get_keypoints_and_descriptors(
+    detector: FeatureDetector,
+    frame_files: list[Path]
+) -> dict[str, tuple[list, any]]:
+    """
+    Extract keypoints and descriptors for all frames.
+    
+    Args:
+        detector: FeatureDetector instance.
+        frame_files: List of frame file paths.
+    
+    Returns:
+        Dictionary mapping filename to (keypoints, descriptors).
+    """
+    features_dict = {}
+    
+    for frame_path in frame_files:
+        try:
+            import cv2
+            image = cv2.imread(str(frame_path))
+            if image is None:
+                raise RuntimeError(f"Failed to read image: {frame_path}")
+            
+            keypoints, descriptors = detector.detect_features(image)
+            features_dict[frame_path.name] = (keypoints, descriptors)
+        except Exception as e:
+            raise RuntimeError(f"Error extracting features from {frame_path}: {e}")
+    
+    return features_dict
 
 
 def main() -> int:
@@ -200,6 +243,68 @@ def main() -> int:
         logger.info(f"Successfully processed {stats['total_images']} images")
         logger.info(f"Average features per image: {stats['average_features']:.2f}")
         logger.info(f"Feature statistics saved to: {config.FEATURE_CSV}")
+        
+        # Stage 3: Feature matching
+        print("\nMatching Features...")
+        logger.info("Starting feature matching")
+        
+        # Extract keypoints and descriptors for all frames
+        logger.info("Extracting keypoints and descriptors...")
+        features_dict = get_keypoints_and_descriptors(detector, frame_files)
+        
+        # Initialize feature tracker
+        tracker = FeatureTracker(
+            config.MATCH_OUTPUT_DIR,
+            config.MATCH_CSV,
+            config.RATIO_TEST
+        )
+        
+        # Process consecutive frame pairs
+        total_pairs = len(frame_files) - 1
+        
+        for idx in range(total_pairs):
+            frame1_path = frame_files[idx]
+            frame2_path = frame_files[idx + 1]
+            
+            frame1_name = frame1_path.name
+            frame2_name = frame2_path.name
+            
+            keypoints1, descriptors1 = features_dict[frame1_name]
+            keypoints2, descriptors2 = features_dict[frame2_name]
+            
+            if descriptors1 is None or descriptors2 is None:
+                raise RuntimeError(
+                    f"Failed to extract descriptors from {frame1_name} or {frame2_name}"
+                )
+            
+            tracker.process_frame_pair(
+                frame1_path,
+                frame2_path,
+                keypoints1,
+                descriptors1,
+                keypoints2,
+                descriptors2,
+                frame1_name,
+                frame2_name
+            )
+            
+            match_progress_callback(idx + 1, total_pairs)
+        
+        # Save statistics to CSV
+        tracker.save_statistics_csv()
+        
+        # Get and display statistics
+        match_stats = tracker.get_statistics()
+        
+        # Clear progress line and display completion message
+        print(" " * 50, end="\r")
+        print("Finished.")
+        print(f"{match_stats['total_pairs']} pairs processed.")
+        print(f"Average Matches : {match_stats['average_matches']:.0f}")
+        
+        logger.info(f"Successfully processed {match_stats['total_pairs']} frame pairs")
+        logger.info(f"Average matches per pair: {match_stats['average_matches']:.2f}")
+        logger.info(f"Match statistics saved to: {config.MATCH_CSV}")
         
         return 0
     
