@@ -14,6 +14,7 @@ OUTPUT_DIR = PROJECT_ROOT / "output"
 FRAMES_OUTPUT_DIR = OUTPUT_DIR / "frames"
 LOGS_OUTPUT_DIR = OUTPUT_DIR / "logs"
 FEATURES_OUTPUT_DIR = OUTPUT_DIR / "features"
+TRACKS_OUTPUT_DIR = OUTPUT_DIR / "tracks"
 
 # Supported video formats
 SUPPORTED_FORMATS = {".mp4", ".mov", ".avi", ".mkv"}
@@ -25,6 +26,11 @@ FRAME_FILENAME_FORMAT = "{:06d}.png"  # Zero-padded to 6 digits
 # Feature detection settings
 ORB_FEATURE_COUNT = 5000
 FEATURE_CSV = FEATURES_OUTPUT_DIR / "features.csv"
+
+# Feature matching settings
+MATCH_OUTPUT_DIR = TRACKS_OUTPUT_DIR
+MATCH_CSV = TRACKS_OUTPUT_DIR / "matches.csv"
+RATIO_TEST = 0.75
 
 # Logging settings
 LOG_FILE = LOGS_OUTPUT_DIR / "analysis.log"
